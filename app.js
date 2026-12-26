@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://fagnrnvypomzakykengs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CFGE0BdDyHddqYwSw0HYzg_GT8csB2N";
 
 const $ = id => document.getElementById(id);
-let db, roomId, roomCode, playerId, nick, channel, room, players=[], words=[], selectedCategory="Wszystkie";
+let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], decision=null, votes=[], selectedCategory="Wszystkie";
 const CATEGORIES = ["Postacie z filmów i gier","Gry","Filmy i seriale","Zwierzęta","Jedzenie","Losowe","Osoby"];
 
 const STARTER = {
@@ -24,13 +24,16 @@ const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 function msg(t){$("status").textContent=t}
 function showGame(){$("setup").classList.add("hidden");$("game").classList.remove("hidden");$("codeView").textContent=roomCode}
 async function refresh(){
- const [{data:r,error:re},{data:p,error:pe},{data:w,error:we}]=await Promise.all([
+ const [{data:r,error:re},{data:p,error:pe},{data:w,error:we},{data:d,error:de}]=await Promise.all([
   db.from("rooms").select("*").eq("id",roomId).single(),
   db.from("players").select("*").eq("room_id",roomId).order("joined_at"),
-  db.from("words").select("*").eq("room_id",roomId).order("created_at")
+  db.from("words").select("*").eq("room_id",roomId).order("created_at"),
+  db.from("round_decisions").select("*").eq("room_id",roomId).eq("status","pending").maybeSingle()
  ]);
- if(re||pe||we){msg("Błąd odczytu. Sprawdź migrację SQL.");return}
- room=r;players=p;words=w;render();
+ if(re||pe||we||de){msg("Błąd odczytu. Sprawdź migrację SQL i uprawnienia Supabase.");return}
+ room=r;players=p;words=w;decision=d;
+ if(decision){const {data:v,error:ve}=await db.from("decision_votes").select("*").eq("room_id",roomId).eq("decision_id",decision.id);if(ve){msg("Nie udało się pobrać głosów.");return}votes=v||[]}else votes=[];
+ render();
 }
 function render(){
  $("players").innerHTML=players.map(p=>`<span class="badge">${escapeHtml(p.nick)} · ${p.score} pkt</span>`).join(" ");
@@ -41,8 +44,19 @@ function render(){
  const isGuesser=room.current_player_id===playerId;
  $("roleText").textContent=isGuesser?"To Twoja kolej — znajomi widzą hasło. Nie podglądaj ich ekranu!":"Podpowiadaj! Hasło jest widoczne tylko dla Ciebie.";
  $("wordArea").textContent=isGuesser?"🤔 Zgadnij hasło!":(room.current_word||"Czekamy na rozpoczęcie gry…");
- $("turnControls").classList.toggle("hidden",!isGuesser);
- $("nextTurn").classList.toggle("hidden",players[0]?.id!==playerId);
+ $("turnControls").classList.toggle("hidden",!isGuesser||!!decision);
+ $("votePanel").classList.toggle("hidden",!decision);
+ if(decision){
+  const eligible=players.filter(p=>p.id!==decision.guesser_player_id&&p.auth_user_id).length;
+  const required=Math.ceil(eligible/2);
+  const yes=votes.filter(v=>v.vote_yes).length;
+  const mine=votes.some(v=>v.voter_player_id===playerId);
+  $("voteTitle").textContent=decision.kind==="correct"?"Czy hasło zostało poprawnie zgadnięte?":"Czy pominąć to hasło?";
+  $("voteStatus").textContent=`Oczekiwanie na głosy: ${yes}/${required} · oddano ${votes.length}/${eligible}`;
+  $("voteHint").textContent=isGuesser?"To Twoja propozycja — nie możesz głosować.":(mine?"Twój głos został zapisany.":"Możesz zagłosować tylko raz. Osoba zgadująca nie głosuje.");
+  $("voteButtons").classList.toggle("hidden",isGuesser||mine);
+ }
+ $("nextTurn").classList.toggle("hidden",room.host_auth_id!==authUserId);
  $("categoryFilter").innerHTML=["Wszystkie",...CATEGORIES].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");
  const visible=selectedCategory==="Wszystkie"?words:words.filter(w=>w.category===selectedCategory);
  $("wordList").innerHTML=visible.slice(-35).reverse().map(w=>`<span class="badge">${escapeHtml(w.category||"Własne")}: ${escapeHtml(w.word)}</span>`).join(" ");
@@ -54,28 +68,46 @@ async function seedWords(){
  const {error}=await db.from("words").insert(rows);
  if(error)throw error;
 }
+async function ensureAuth(){
+ const {data:{user},error}=await db.auth.getUser();
+ if(error)throw error;
+ if(user){authUserId=user.id;return authUserId}
+ const {data,error:signInError}=await db.auth.signInAnonymously();
+ if(signInError)throw signInError;
+ authUserId=data.user.id;return authUserId;
+}
 async function beginRoom(){
  nick=$("nick").value.trim();if(!nick)return alert("Wpisz swój nick.");
+ try{await ensureAuth()}catch(e){return alert("Nie udało się zalogować anonimowo. Włącz Anonymous Sign-Ins w Supabase Authentication → Providers. "+e.message)}
  roomCode=randomCode();playerId=crypto.randomUUID();
- const {data:r,error}=await db.from("rooms").insert({code:roomCode,host_id:playerId}).select().single();
+ const {data:r,error}=await db.from("rooms").insert({code:roomCode,host_id:playerId,host_auth_id:authUserId}).select().single();
  if(error)return alert(error.message);roomId=r.id;
- const {error:e}=await db.from("players").insert({id:playerId,room_id:roomId,nick});
+ const {error:e}=await db.from("players").insert({id:playerId,room_id:roomId,nick,auth_user_id:authUserId});
  if(e)return alert(e.message);
- try{await seedWords()}catch(err){alert("Pokój utworzony, ale nie udało się dodać gotowych haseł. Uruchom migrację SQL i spróbuj ponownie: "+err.message)}
- await db.from("rooms").update({current_player_id:playerId}).eq("id",roomId);
+ try{await seedWords()}catch(err){alert("Pokój utworzony, ale nie udało się dodać gotowych haseł: "+err.message)}
+ const {error:startError}=await db.rpc("start_room",{p_room_id:roomId});
+ if(startError)alert("Pokój utworzony, ale nie udało się rozpocząć rundy: "+startError.message);
  await enterChannel();showGame();await refresh();
 }
 async function joinRoom(){
  nick=$("nick").value.trim();roomCode=$("roomCode").value.trim().toUpperCase();
  if(!nick||!roomCode)return alert("Wpisz nick i kod pokoju.");
+ try{await ensureAuth()}catch(e){return alert("Nie udało się zalogować anonimowo. Włącz Anonymous Sign-Ins w Supabase Authentication → Providers. "+e.message)}
  const {data:r,error}=await db.from("rooms").select("*").eq("code",roomCode).single();
  if(error||!r)return alert("Nie znaleziono pokoju.");
  roomId=r.id;playerId=crypto.randomUUID();
- const {error:e}=await db.from("players").insert({id:playerId,room_id:roomId,nick});
+ const {error:e}=await db.from("players").insert({id:playerId,room_id:roomId,nick,auth_user_id:authUserId});
  if(e)return alert(e.message);await enterChannel();showGame();await refresh();
 }
 async function enterChannel(){
- channel=db.channel("room-"+roomId).on("broadcast",{event:"refresh"},()=>refresh()).subscribe();
+ channel=db.channel("room-"+roomId)
+  .on("broadcast",{event:"refresh"},()=>refresh())
+  .on("postgres_changes",{event:"*",schema:"public",table:"rooms",filter:`id=eq.${roomId}`},()=>refresh())
+  .on("postgres_changes",{event:"*",schema:"public",table:"players",filter:`room_id=eq.${roomId}`},()=>refresh())
+  .on("postgres_changes",{event:"*",schema:"public",table:"words",filter:`room_id=eq.${roomId}`},()=>refresh())
+  .on("postgres_changes",{event:"*",schema:"public",table:"round_decisions",filter:`room_id=eq.${roomId}`},()=>refresh())
+  .on("postgres_changes",{event:"*",schema:"public",table:"decision_votes",filter:`room_id=eq.${roomId}`},()=>refresh())
+  .subscribe();
 }
 async function addWord(){
  const word=$("newWord").value.trim(),category=$("newCategory").value;
@@ -83,29 +115,28 @@ async function addWord(){
  const {error}=await db.from("words").insert({room_id:roomId,word,category,added_by:playerId});
  if(error)alert(error.message);else{$("newWord").value="";await broadcast();await refresh()}
 }
-async function chooseWord(){
- let pool=words.filter(w=>(selectedCategory==="Wszystkie"||w.category===selectedCategory)&&w.word!==room.current_word);
- if(!pool.length)pool=words.filter(w=>selectedCategory==="Wszystkie"||w.category===selectedCategory);
- if(!pool.length){return alert("W tej kategorii nie ma haseł. Wybierz inną lub dodaj własne.")}
- const chosen=pool[Math.floor(Math.random()*pool.length)];
- await db.from("rooms").update({current_word:chosen.word}).eq("id",roomId);
- await broadcast();await refresh();
+async function proposeDecision(kind){
+ const {error}=await db.rpc("create_round_decision",{p_room_id:roomId,p_kind:kind,p_category:selectedCategory});
+ if(error)alert(error.message);else{await broadcast();await refresh()}
 }
-async function correct(){
- const me=players.find(p=>p.id===playerId);
- await db.from("players").update({score:(me?.score||0)+1}).eq("id",playerId);
- await chooseWord();
+async function castVote(voteYes){
+ const {error}=await db.rpc("cast_round_vote",{p_decision_id:decision?.id,p_vote_yes:voteYes});
+ if(error)alert(error.message);else{await broadcast();await refresh()}
 }
-async function skip(){await chooseWord()}
 async function nextTurn(){
- if(players[0]?.id!==playerId)return;
- const idx=players.findIndex(p=>p.id===room.current_player_id),next=players[(idx+1)%players.length];
- if(!next)return;
- await db.from("rooms").update({current_player_id:next.id,current_word:null}).eq("id",roomId);
- await broadcast();await refresh();
+ const {error}=await db.rpc("host_next_turn",{p_room_id:roomId});
+ if(error)alert(error.message);else{await broadcast();await refresh()}
 }
-async function leave(){if(channel)await db.removeChannel(channel);if(playerId)await db.from("players").delete().eq("id",playerId);location.reload()}
-$("create").onclick=beginRoom;$("join").onclick=joinRoom;$("addWord").onclick=addWord;$("correct").onclick=correct;$("skip").onclick=skip;$("nextTurn").onclick=nextTurn;$("leave").onclick=leave;
+async function leave(){
+ const {error}=await db.rpc("leave_room");
+ if(error)alert(error.message);
+ if(channel)await db.removeChannel(channel);
+ location.reload();
+}
+$("create").onclick=beginRoom;$("join").onclick=joinRoom;$("addWord").onclick=addWord;
+$("correct").onclick=()=>proposeDecision("correct");$("skip").onclick=()=>proposeDecision("skip");
+$("voteYes").onclick=()=>castVote(true);$("voteNo").onclick=()=>castVote(false);
+$("nextTurn").onclick=nextTurn;$("leave").onclick=leave;
 $("categoryFilter").onchange=e=>{selectedCategory=e.target.value;render()};
 if(SUPABASE_URL.startsWith("http")&&!SUPABASE_KEY.startsWith("WKLEJ")){
  db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
