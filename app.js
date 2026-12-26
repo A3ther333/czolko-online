@@ -6,6 +6,9 @@ const SUPABASE_KEY = "sb_publishable_CFGE0BdDyHddqYwSw0HYzg_GT8csB2N";
 const $ = id => document.getElementById(id);
 let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], decision=null, votes=[], selectedCategory="Wszystkie";
 const inviteCode = new URLSearchParams(location.search).get("room")?.trim().toUpperCase() || "";
+const ROOM_SESSION_KEY = "czolko_online_room_session";
+function saveRoomSession(){try{localStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({roomId,roomCode,playerId}));}catch(e){console.warn("Nie udało się zapisać sesji pokoju:",e)}}
+function clearRoomSession(){try{localStorage.removeItem(ROOM_SESSION_KEY);}catch(e){console.warn("Nie udało się usunąć sesji pokoju:",e)}}
 const CATEGORIES = ["Postacie z filmów i gier","Gry","Filmy i seriale","Zwierzęta","Jedzenie","Losowe","Osoby"];
 
 const STARTER = {
@@ -86,6 +89,24 @@ async function copyInviteLink(){
  try{await navigator.clipboard.writeText(url.toString());alert("Link zaproszenia skopiowany! Wyślij go znajomym.");}
  catch(e){window.prompt("Skopiuj link zaproszenia:",url.toString());}
 }
+async function restoreRoomSession(){
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(ROOM_SESSION_KEY)||"null")}catch(e){clearRoomSession();return false}
+ if(!saved?.roomId||!saved?.playerId)return false;
+ try{
+  const {data:{session},error:sessionError}=await db.auth.getSession();
+  if(sessionError||!session?.user){clearRoomSession();return false}
+  const [{data:p,error:playerError},{data:r,error:roomError}]=await Promise.all([
+   db.from("players").select("id,nick,room_id,auth_user_id").eq("id",saved.playerId).eq("room_id",saved.roomId).eq("auth_user_id",session.user.id).maybeSingle(),
+   db.from("rooms").select("id,code").eq("id",saved.roomId).maybeSingle()
+  ]);
+  if(playerError||roomError||!p||!r){clearRoomSession();return false}
+  authUserId=session.user.id;roomId=r.id;roomCode=r.code;playerId=p.id;nick=p.nick;
+  $("nick").value=nick;
+  await enterChannel();showGame();await refresh();
+  return true;
+ }catch(e){console.warn("Nie udało się przywrócić pokoju:",e);return false}
+}
 async function beginRoom(){
  nick=$("nick").value.trim();if(!nick)return alert("Wpisz swój nick.");
  try{await ensureAuth()}catch(e){return alert("Nie udało się zalogować anonimowo. Włącz Anonymous Sign-Ins w Supabase Authentication → Providers. "+e.message)}
@@ -93,7 +114,7 @@ async function beginRoom(){
  const {data:r,error}=await db.from("rooms").insert({code:roomCode,host_id:crypto.randomUUID(),host_auth_id:authUserId}).select().single();
  if(error)return alert(error.message);roomId=r.id;
  const {data:p,error:e}=await db.from("players").insert({room_id:roomId,nick,auth_user_id:authUserId}).select("id").single();
- if(e)return alert(e.message);playerId=p.id;
+ if(e)return alert(e.message);playerId=p.id;saveRoomSession();
 
  try{await seedWords()}catch(err){alert("Pokój utworzony, ale nie udało się dodać gotowych haseł: "+err.message)}
  const {error:startError}=await db.rpc("start_room",{p_room_id:roomId});
@@ -109,7 +130,7 @@ async function joinRoom(){
  if(!r.host_auth_id)return alert("Ten pokój został utworzony przed aktualizacją. Utwórz nowy pokój, aby korzystać z głosowania.");
  roomId=r.id;
  const {data:p,error:e}=await db.from("players").insert({room_id:roomId,nick,auth_user_id:authUserId}).select("id").single();
- if(e)return alert(e.message);playerId=p.id;await enterChannel();showGame();await refresh();
+ if(e)return alert(e.message);playerId=p.id;saveRoomSession();await enterChannel();showGame();await refresh();
 }
 async function enterChannel(){
  channel=db.channel("room-"+roomId)
@@ -141,7 +162,8 @@ async function nextTurn(){
 }
 async function leave(){
  const {error}=await db.rpc("leave_room");
- if(error)alert(error.message);
+ if(error){alert(error.message);return}
+ clearRoomSession();
  if(channel)await db.removeChannel(channel);
  location.reload();
 }
@@ -159,4 +181,5 @@ if(inviteCode){
 }
 if(SUPABASE_URL.startsWith("http")&&!SUPABASE_KEY.startsWith("WKLEJ")){
  db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ restoreRoomSession();
 }else{$("configError").classList.remove("hidden")}
