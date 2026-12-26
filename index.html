@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Czółko Online</title>
+<style>
+:root{color-scheme:dark;--bg:#10101b;--panel:#1b1b2b;--muted:#a8a8bd;--accent:#9b7cff;--green:#55d6a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#292044,#10101b 55%);font:16px system-ui;color:#fff;min-height:100vh}
+main{width:min(720px,94%);margin:38px auto}.brand{text-align:center;margin-bottom:24px}.brand h1{font-size:clamp(34px,7vw,54px);margin:0}.brand p{color:var(--muted);margin:6px}
+.card{background:#1b1b2bee;border:1px solid #ffffff18;border-radius:20px;padding:22px;margin:14px 0;box-shadow:0 12px 35px #0004}
+input,button{font:inherit;border-radius:12px;padding:13px;border:1px solid #ffffff25}
+input{background:#11111d;color:#fff;width:100%;margin:6px 0 12px}
+button{background:var(--accent);color:white;border:0;font-weight:700;cursor:pointer;margin:4px 3px 4px 0}
+button.secondary{background:#35354a}button.good{background:#16885e}button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+.muted{color:var(--muted)}.hidden{display:none!important}.code{font-size:30px;letter-spacing:7px;font-weight:800;color:#c5b5ff}
+.word{font-size:clamp(30px,7vw,54px);font-weight:850;text-align:center;padding:35px 10px;overflow-wrap:anywhere}
+.badge{display:inline-block;background:#34304a;padding:5px 10px;border-radius:99px;color:#d8ceff;font-size:13px}
+li{margin:7px 0}.notice{padding:12px;border-radius:12px;background:#302744;color:#e4dcff;margin:10px 0}
+small{color:var(--muted)}.center{text-align:center}
+</style>
+</head>
+<body><main>
+<header class="brand"><h1>🎭 Czółko Online</h1><p>Graj ze znajomymi, gdziekolwiek jesteście.</p></header>
+<section id="setup" class="card">
+<h2>Dołącz do gry</h2>
+<label>Twój nick</label><input id="nick" maxlength="20" placeholder="Np. Kacper">
+<div class="row"><button id="create">Utwórz pokój</button><div><input id="roomCode" maxlength="6" placeholder="KOD POKOJU"><button id="join">Dołącz</button></div></div>
+<p class="muted">Gra wymaga skonfigurowania darmowego projektu Supabase. Instrukcja znajduje się w pliku README.</p>
+</section>
+<section id="game" class="hidden">
+<div class="card center"><div class="muted">KOD POKOJU</div><div class="code" id="codeView"></div><div id="status" class="notice">Łączenie…</div><div id="players"></div></div>
+<div class="card">
+<div class="row"><div><span class="badge" id="turnBadge">Oczekiwanie</span></div><div class="center"><b id="score">Punkty: 0</b></div></div>
+<div id="wordArea" class="word">—</div><p id="roleText" class="center muted"></p>
+<div class="center" id="turnControls"><button class="good" id="correct">✓ Zgadnięte</button><button class="secondary" id="skip">Pomiń hasło</button></div>
+<div class="center"><button class="secondary" id="nextTurn">Następna osoba</button></div>
+</div>
+<div class="card"><h3>Dodaj własne hasło</h3><div class="row"><input id="newWord" maxlength="60" placeholder="Wpisz hasło"><button id="addWord">Dodaj</button></div><small>Hasła dodane tutaj trafiają do wspólnej puli tego pokoju.</small></div>
+<div class="card"><h3>Hasła w puli: <span id="wordCount">0</span></h3><p class="muted">Własne hasła są wspólne dla wszystkich uczestników.</p><button class="secondary" id="leave">Opuść pokój</button></div>
+</section>
+<section id="configError" class="card hidden"><h3>Brak konfiguracji</h3><p>Otwórz plik <b>app.js</b> i wpisz adres projektu Supabase oraz klucz anon/public.</p></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="app.js"></script>
+</body></html>
