@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://fagnrnvypomzakykengs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CFGE0BdDyHddqYwSw0HYzg_GT8csB2N";
 
 const $ = id => document.getElementById(id);
-let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], decision=null, votes=[], selectedCategory="Wszystkie";
+let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], decision=null, votes=[], selectedCategory="Wszystkie", customCategories=[];
 const inviteCode = new URLSearchParams(location.search).get("room")?.trim().toUpperCase() || "";
 const ROOM_SESSION_KEY = "czolko_online_room_session";
 function saveRoomSession(){try{localStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({roomId,roomCode,playerId}));}catch(e){console.warn("Nie udało się zapisać sesji pokoju:",e)}}
@@ -35,7 +35,7 @@ async function refresh(){
   db.from("round_decisions").select("*").eq("room_id",roomId).eq("status","pending").maybeSingle()
  ]);
  if(re||pe||we||de){msg("Błąd odczytu. Sprawdź migrację SQL i uprawnienia Supabase.");return}
- room=r;players=p;words=w;decision=d;
+ room=r;players=p;words=w;decision=d;\n const {data:cats,error:ce}=await db.from("room_categories").select("*").eq("room_id",roomId).order("name");\n if(ce){msg("Błąd odczytu kategorii: "+ce.message);return} customCategories=cats||[];
  if(decision){const {data:v,error:ve}=await db.from("decision_votes").select("*").eq("room_id",roomId).eq("decision_id",decision.id);if(ve){msg("Nie udało się pobrać głosów.");return}votes=v||[]}else votes=[];
  render();
 }
@@ -61,7 +61,7 @@ function render(){
   $("voteButtons").classList.toggle("hidden",isGuesser||mine);
  }
  $("nextTurn").classList.toggle("hidden",room.host_auth_id!==authUserId||!!decision);
- $("categoryFilter").innerHTML=["Wszystkie",...CATEGORIES].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");
+ const allCats=[...CATEGORIES,...customCategories.map(c=>c.name)];\n $("categoryFilter").innerHTML=["Wszystkie",...allCats].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");\n $("newCategory").innerHTML=allCats.map(c=>`<option>${escapeHtml(c)}</option>`).join("");
  const visible=selectedCategory==="Wszystkie"?words:words.filter(w=>w.category===selectedCategory);
  $("wordList").innerHTML=visible.slice(-35).reverse().map(w=>`<span class="badge">${escapeHtml(w.category||"Własne")}: ${escapeHtml(w.word)}</span>`).join(" ");
  msg(players.length+" graczy w pokoju · bez limitu czasu");
@@ -143,6 +143,27 @@ async function enterChannel(){
   .on("postgres_changes",{event:"*",schema:"public",table:"decision_votes",filter:`room_id=eq.${roomId}`},()=>refresh())
   .subscribe();
 }
+async function setAdmin(targetPlayerId,makeAdmin){
+ const {error}=await db.rpc("host_set_player_admin",{p_room_id:roomId,p_player_id:targetPlayerId,p_make_admin:makeAdmin});
+ if(error)alert(error.message);else{await broadcast();await refresh()}
+}
+async function kickPlayer(targetPlayerId){
+ if(!confirm("Na pewno wyrzucić tę osobę z lobby?"))return;
+ const {error}=await db.rpc("host_kick_player",{p_room_id:roomId,p_player_id:targetPlayerId});
+ if(error)alert(error.message);else{await broadcast();await refresh()}
+}
+async function saveCategories(){
+ const selected=[...$("categoryChoices").querySelectorAll("input:checked")].map(x=>x.value);
+ if(!selected.length)return alert("Wybierz przynajmniej jedną kategorię.");
+ const {error}=await db.rpc("host_set_room_categories",{p_room_id:roomId,p_categories:selected});
+ if(error)alert(error.message);else{await broadcast();await refresh();alert("Zapisano kategorie.")}
+}
+async function addCategory(){
+ const name=$("newCategoryName").value.trim();
+ if(!name)return;
+ const {error}=await db.rpc("add_room_category",{p_room_id:roomId,p_name:name});
+ if(error)alert(error.message);else{$("newCategoryName").value="";await broadcast();await refresh()}
+}
 async function addWord(){
  const word=$("newWord").value.trim(),category=$("newCategory").value;
  if(!word)return;
@@ -171,7 +192,7 @@ async function leave(){
 $("create").onclick=beginRoom;$("join").onclick=joinRoom;$("copyInvite").onclick=copyInviteLink;$("addWord").onclick=addWord;
 $("correct").onclick=()=>proposeDecision("correct");$("skip").onclick=()=>proposeDecision("skip");
 $("voteYes").onclick=()=>castVote(true);$("voteNo").onclick=()=>castVote(false);
-$("nextTurn").onclick=nextTurn;$("leave").onclick=leave;
+$("nextTurn").onclick=nextTurn;$("leave").onclick=leave;\n$("saveCategories").onclick=saveCategories;$("addCategory").onclick=addCategory;\nwindow.setAdmin=setAdmin;window.kickPlayer=kickPlayer;
 $("categoryFilter").onchange=e=>{selectedCategory=e.target.value;render()};
 if(inviteCode){
  $("create").classList.add("hidden");
