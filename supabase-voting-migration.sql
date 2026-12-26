@@ -4,6 +4,7 @@ begin;
 
 alter table public.rooms add column if not exists host_auth_id uuid;
 alter table public.players add column if not exists auth_user_id uuid;
+alter table public.players alter column id set default gen_random_uuid();
 alter table public.words add column if not exists category text not null default 'Losowe';
 
 create unique index if not exists players_room_auth_user_uidx
