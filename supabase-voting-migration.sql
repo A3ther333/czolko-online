@@ -41,6 +41,8 @@ alter table public.words enable row level security;
 alter table public.round_decisions enable row level security;
 alter table public.decision_votes enable row level security;
 
+revoke all on public.rooms, public.players, public.words, public.round_decisions, public.decision_votes from anon, authenticated;
+
 drop policy if exists "rooms anon access" on public.rooms;
 drop policy if exists "players anon access" on public.players;
 drop policy if exists "words anon access" on public.words;
@@ -60,18 +62,14 @@ create policy "rooms authenticated create" on public.rooms
   for insert to authenticated with check (host_auth_id = auth.uid());
 
 create policy "players room read" on public.players
-  for select to authenticated
-  using (exists (select 1 from public.players me
-                 where me.room_id = players.room_id and me.auth_user_id = auth.uid()));
+  for select to authenticated using (true);
 create policy "players self insert" on public.players
   for insert to authenticated with check (auth_user_id = auth.uid());
 create policy "players self delete" on public.players
   for delete to authenticated using (auth_user_id = auth.uid());
 
 create policy "words room read" on public.words
-  for select to authenticated
-  using (exists (select 1 from public.players me
-                 where me.room_id = words.room_id and me.auth_user_id = auth.uid()));
+  for select to authenticated using (true);
 create policy "words player insert" on public.words
   for insert to authenticated
   with check (exists (select 1 from public.players me
@@ -79,13 +77,9 @@ create policy "words player insert" on public.words
                         and me.auth_user_id = auth.uid()));
 
 create policy "decisions room read" on public.round_decisions
-  for select to authenticated
-  using (exists (select 1 from public.players me
-                 where me.room_id = round_decisions.room_id and me.auth_user_id = auth.uid()));
+  for select to authenticated using (true);
 create policy "votes room read" on public.decision_votes
-  for select to authenticated
-  using (exists (select 1 from public.players me
-                 where me.room_id = decision_votes.room_id and me.auth_user_id = auth.uid()));
+  for select to authenticated using (true);
 
 revoke all on public.rooms, public.players, public.words, public.round_decisions, public.decision_votes from anon;
 grant select, insert on public.rooms to authenticated;
@@ -120,11 +114,16 @@ begin
     update public.players set score = score + 1
      where id = d.guesser_player_id and room_id = d.room_id;
 
-    select id into v_next_player
-      from public.players
-     where room_id = d.room_id and id <> d.guesser_player_id
-     order by joined_at, id limit 1;
-    if v_next_player is null then v_next_player := d.guesser_player_id; end if;
+    select p.id into v_next_player
+      from public.players p
+      join public.players current_p on current_p.id = d.guesser_player_id
+     where p.room_id = d.room_id
+       and (p.joined_at, p.id) > (current_p.joined_at, current_p.id)
+     order by p.joined_at, p.id limit 1;
+    if v_next_player is null then
+      select id into v_next_player from public.players
+       where room_id = d.room_id order by joined_at, id limit 1;
+    end if;
   else
     v_next_player := d.guesser_player_id;
   end if;
@@ -269,8 +268,12 @@ begin
   perform 1 from public.rooms where id = p_room_id and host_auth_id = auth.uid() for update;
   if not found then raise exception 'Tylko host może zmienić kolejkę.'; end if;
   select current_player_id into v_current from public.rooms where id = p_room_id;
-  select id into v_next from public.players
-   where room_id = p_room_id and id <> v_current order by joined_at,id limit 1;
+  select p.id into v_next
+    from public.players p
+    join public.players current_p on current_p.id = v_current
+   where p.room_id = p_room_id
+     and (p.joined_at,p.id) > (current_p.joined_at,current_p.id)
+   order by p.joined_at,p.id limit 1;
   if v_next is null then
     select id into v_next from public.players where room_id = p_room_id order by joined_at,id limit 1;
   end if;
@@ -311,10 +314,7 @@ begin
   if found then
     if d.guesser_player_id = v_player then
       update public.round_decisions set status='rejected',resolved_at=now() where id=d.id;
-      select id into v_next from public.players
-       where room_id=v_room_id order by joined_at,id limit 1;
-      select word into v_word from public.words where room_id=v_room_id order by random() limit 1;
-      update public.rooms set current_player_id=v_next,current_word=v_word where id=v_room_id;
+      v_was_current := true;
     else
       select count(*) into v_eligible from public.players
        where room_id=v_room_id and auth_user_id is not null and id<>d.guesser_player_id;
@@ -332,13 +332,20 @@ begin
     end if;
   end if;
 
+  if v_was_current then
+    select id into v_next from public.players
+     where room_id=v_room_id order by joined_at,id limit 1;
+    select word into v_word from public.words where room_id=v_room_id order by random() limit 1;
+    update public.rooms set current_player_id=v_next,current_word=v_word where id=v_room_id;
+  end if;
+
   if exists(select 1 from public.rooms where id=v_room_id and host_auth_id=auth.uid()) then
-    select id,auth_user_id into v_next,auth_user_id
+    select id,auth_user_id into v_next,v_next_auth
       from public.players where room_id=v_room_id order by joined_at,id limit 1;
-    update public.rooms set host_id=v_next,host_auth_id=auth_user_id where id=v_room_id;
+    update public.rooms set host_id=v_next,host_auth_id=v_next_auth where id=v_room_id;
   end if;
   if not exists(select 1 from public.players where room_id=v_room_id) then
-    update public.rooms set current_player_id=null,current_word=null,host_id=null,host_auth_id=null where id=v_room_id;
+    update public.rooms set current_player_id=null,current_word=null,host_auth_id=null where id=v_room_id;
   end if;
 end;
 $$;
