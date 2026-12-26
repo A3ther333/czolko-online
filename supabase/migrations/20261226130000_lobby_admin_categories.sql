@@ -39,8 +39,8 @@ begin
  if not exists(select 1 from public.rooms where id=p_room_id and host_auth_id=auth.uid()) then
   raise exception 'Tylko twórca lobby może wyrzucać graczy.';
  end if;
- if exists(select 1 from public.rooms where id=p_room_id and host_id=p_player_id) then
-  raise exception 'Nie można wyrzucić twórcy lobby.';
+ if exists(select 1 from public.players where id=p_player_id and room_id=p_room_id and auth_user_id=auth.uid()) then
+  raise exception 'Nie można wyrzucić samego siebie jako twórcy lobby.';
  end if;
  if not exists(select 1 from public.players where id=p_player_id and room_id=p_room_id) then
   raise exception 'Nie znaleziono gracza.';
