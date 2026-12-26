@@ -81,7 +81,7 @@ end; $$;
 
 -- Start and manual next-turn selection also respect the room's active categories.
 create or replace function public.start_room(p_room_id uuid)
-returns void language plpgsql security definer set search_path=public,pg_temp as $
+returns void language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_player uuid; v_word text; v_categories text[];
 begin
  select enabled_categories into v_categories from public.rooms where id=p_room_id;
@@ -93,10 +93,10 @@ begin
  select word into v_word from public.words where room_id=p_room_id and category=any(v_categories) order by random() limit 1;
  if v_word is null then select word into v_word from public.words where room_id=p_room_id order by random() limit 1; end if;
  update public.rooms set current_player_id=v_player,current_word=v_word where id=p_room_id;
-end; $;
+end; $$;
 
 create or replace function public.host_next_turn(p_room_id uuid)
-returns void language plpgsql security definer set search_path=public,pg_temp as $
+returns void language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_current uuid; v_next uuid; v_word text; v_categories text[];
 begin
  select current_player_id,enabled_categories into v_current,v_categories
@@ -113,7 +113,7 @@ begin
  if v_word is null then select word into v_word from public.words where room_id=p_room_id order by random() limit 1; end if;
  update public.rooms set current_player_id=v_next,current_word=v_word where id=p_room_id;
  update public.round_decisions set status='rejected',resolved_at=now() where room_id=p_room_id and status='pending';
-end; $;
+end; $$;
 
 revoke all on function public.host_set_player_admin(uuid,uuid,boolean) from public,anon;
 revoke all on function public.host_kick_player(uuid,uuid) from public,anon;
