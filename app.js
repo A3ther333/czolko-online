@@ -82,11 +82,13 @@ async function ensureAuth(){
 async function beginRoom(){
  nick=$("nick").value.trim();if(!nick)return alert("Wpisz swój nick.");
  try{await ensureAuth()}catch(e){return alert("Nie udało się zalogować anonimowo. Włącz Anonymous Sign-Ins w Supabase Authentication → Providers. "+e.message)}
- roomCode=randomCode();playerId=crypto.randomUUID();
- const {data:r,error}=await db.from("rooms").insert({code:roomCode,host_id:playerId,host_auth_id:authUserId}).select().single();
+ roomCode=randomCode();
+ const {data:r,error}=await db.from("rooms").insert({code:roomCode,host_id:crypto.randomUUID(),host_auth_id:authUserId}).select().single();
  if(error)return alert(error.message);roomId=r.id;
- const {error:e}=await db.from("players").insert({id:playerId,room_id:roomId,nick,auth_user_id:authUserId});
- if(e)return alert(e.message);
+ const {data:p,error:e}=await db.from("players").insert({room_id:roomId,nick,auth_user_id:authUserId}).select("id").single();
+ if(e)return alert(e.message);playerId=p.id;
+ const {error:hostError}=await db.from("rooms").update({host_id:playerId}).eq("id",roomId);
+ if(hostError)return alert(hostError.message);
  try{await seedWords()}catch(err){alert("Pokój utworzony, ale nie udało się dodać gotowych haseł: "+err.message)}
  const {error:startError}=await db.rpc("start_room",{p_room_id:roomId});
  if(startError)alert("Pokój utworzony, ale nie udało się rozpocząć rundy: "+startError.message);
@@ -99,9 +101,9 @@ async function joinRoom(){
  const {data:r,error}=await db.from("rooms").select("*").eq("code",roomCode).single();
  if(error||!r)return alert("Nie znaleziono pokoju.");
  if(!r.host_auth_id)return alert("Ten pokój został utworzony przed aktualizacją. Utwórz nowy pokój, aby korzystać z głosowania.");
- roomId=r.id;playerId=crypto.randomUUID();
- const {error:e}=await db.from("players").insert({id:playerId,room_id:roomId,nick,auth_user_id:authUserId});
- if(e)return alert(e.message);await enterChannel();showGame();await refresh();
+ roomId=r.id;
+ const {data:p,error:e}=await db.from("players").insert({room_id:roomId,nick,auth_user_id:authUserId}).select("id").single();
+ if(e)return alert(e.message);playerId=p.id;await enterChannel();showGame();await refresh();
 }
 async function enterChannel(){
  channel=db.channel("room-"+roomId)
