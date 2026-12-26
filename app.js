@@ -69,11 +69,14 @@ async function seedWords(){
  if(error)throw error;
 }
 async function ensureAuth(){
- const {data:{user},error}=await db.auth.getUser();
- if(error)throw error;
- if(user){authUserId=user.id;return authUserId}
+ // getUser() zwraca "Auth session missing", gdy użytkownik nie ma jeszcze sesji.
+ // getSession() pozwala bez błędu sprawdzić, czy trzeba utworzyć sesję anonimową.
+ const {data:{session},error:sessionError}=await db.auth.getSession();
+ if(sessionError)throw sessionError;
+ if(session?.user){authUserId=session.user.id;return authUserId}
  const {data,error:signInError}=await db.auth.signInAnonymously();
  if(signInError)throw signInError;
+ if(!data?.user)throw new Error("Supabase nie zwrócił użytkownika po logowaniu anonimowym.");
  authUserId=data.user.id;return authUserId;
 }
 async function beginRoom(){
