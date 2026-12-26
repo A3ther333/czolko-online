@@ -24,7 +24,8 @@ small{color:var(--muted)}.center{text-align:center}label{display:block;margin-to
 <div class="card center"><div class="muted">KOD POKOJU</div><div class="code" id="codeView"></div><div id="status" class="notice">Łączenie…</div><div id="players"></div></div>
 <div class="card"><div class="row"><div><span class="badge" id="turnBadge">Oczekiwanie</span></div><div class="center"><b id="score">Punkty: 0</b></div></div>
 <div id="wordArea" class="word">—</div><p id="roleText" class="center muted"></p>
-<div class="center" id="turnControls"><button class="good" id="correct">✓ Zgadnięte</button><button class="secondary" id="skip">Pomiń hasło</button></div>
+<div class="center" id="turnControls"><button class="good" id="correct">✓ Zaproponuj zaliczenie</button><button class="secondary" id="skip">Pomiń hasło</button></div>
+<div id="votePanel" class="card center hidden"><h3 id="voteTitle">Głosowanie</h3><div id="voteStatus" class="notice">Oczekiwanie na głosy…</div><div class="row" id="voteButtons"><button class="good" id="voteYes">Tak, hasło zostało poprawnie zgadnięte</button><button class="secondary" id="voteNo">Nie</button></div><p id="voteHint" class="muted"></p></div>
 <div class="center"><button class="secondary" id="nextTurn">Następna osoba</button></div></div>
 <div class="card"><h3>Dodaj własne hasło</h3><div class="row"><input id="newWord" maxlength="60" placeholder="Wpisz hasło"><select id="newCategory"></select><button id="addWord">Dodaj</button></div><small>Hasła dodane tutaj trafiają do wspólnej puli tego pokoju.</small></div>
 <div class="card"><h3>Wybór kategorii do podglądu puli</h3><select id="categoryFilter"><option>Wszystkie</option></select><h3>Hasła w puli: <span id="wordCount">0</span></h3><div id="wordList"></div><p class="muted">Własne hasła są wspólne dla wszystkich uczestników.</p><button class="secondary" id="leave">Opuść pokój</button></div>
