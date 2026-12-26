@@ -56,7 +56,7 @@ function render(){
   $("voteHint").textContent=isGuesser?"To Twoja propozycja — nie możesz głosować.":(mine?"Twój głos został zapisany.":"Możesz zagłosować tylko raz. Osoba zgadująca nie głosuje.");
   $("voteButtons").classList.toggle("hidden",isGuesser||mine);
  }
- $("nextTurn").classList.toggle("hidden",room.host_auth_id!==authUserId);
+ $("nextTurn").classList.toggle("hidden",room.host_auth_id!==authUserId||!!decision);
  $("categoryFilter").innerHTML=["Wszystkie",...CATEGORIES].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");
  const visible=selectedCategory==="Wszystkie"?words:words.filter(w=>w.category===selectedCategory);
  $("wordList").innerHTML=visible.slice(-35).reverse().map(w=>`<span class="badge">${escapeHtml(w.category||"Własne")}: ${escapeHtml(w.word)}</span>`).join(" ");
