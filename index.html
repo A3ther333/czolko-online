@@ -14,7 +14,7 @@ button.secondary{background:#35354a}button.good{background:#16885e}button:disabl
 .word{font-size:clamp(30px,7vw,54px);font-weight:850;text-align:center;padding:35px 10px;overflow-wrap:anywhere}
 .badge{display:inline-block;background:#34304a;padding:5px 10px;border-radius:99px;color:#d8ceff;font-size:13px;margin:3px}
 .notice{padding:12px;border-radius:12px;background:#302744;color:#e4dcff;margin:10px 0}
-small{color:var(--muted)}.center{text-align:center}label{display:block;margin-top:8px}
+small{color:var(--muted)}.center{text-align:center}label{display:block;margin-top:8px}.lobby-grid{display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2fr) minmax(210px,1fr);gap:14px;align-items:start}.person{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff15}.role-tag{font-size:10px;color:#c5b5ff}.tiny{font-size:11px;padding:6px}.danger{background:#a43f55}.check-category{display:flex;gap:8px}.check-category input{width:auto}@media(max-width:850px){.lobby-grid{grid-template-columns:1fr}}
 .lobby-grid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr) minmax(220px,1fr);gap:14px;align-items:start}
 .person{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff15}
 .role-tag{font-size:10px;color:#c5b5ff;border:1px solid #7562aa;padding:2px 5px;border-radius:6px}
@@ -26,7 +26,9 @@ small{color:var(--muted)}.center{text-align:center}label{display:block;margin-to
 <div id="inviteNotice" class="notice hidden">Otrzymałeś zaproszenie do pokoju. Wpisz nick i kliknij „Dołącz do pokoju”.</div><div class="row"><button id="create">Utwórz pokój</button><div><input id="roomCode" maxlength="6" placeholder="KOD POKOJU"><button id="join">Dołącz</button></div></div>
 <p class="muted">Gra wymaga skonfigurowania projektu Supabase. Instrukcja jest w README.</p></section>
 <section id="game" class="hidden">
-<div class="card center"><div class="muted">KOD POKOJU</div><div class="code" id="codeView"></div><button class="secondary" id="copyInvite">🔗 Kopiuj link zaproszenia</button><div id="status" class="notice">Łączenie…</div><div id="players"></div></div>
+<div class="card center"><div class="muted">KOD POKOJU</div><div class="code" id="codeView"></div><button class="secondary" id="copyInvite">🔗 Kopiuj link zaproszenia</button><div id="status" class="notice">Łączenie…</div></div>
+<div class="lobby-grid"><aside class="card"><h3>Kategorie</h3><select id="categoryFilter"><option>Wszystkie</option></select><h3>Hasła w puli: <span id="wordCount">0</span></h3><div id="wordList"></div></aside><div>
+<div id="hostTools" class="card hidden"><h3>Zarządzanie lobby</h3><p id="hostToolsHint" class="muted"></p><h4>Aktywne kategorie</h4><div id="categoryChoices"></div><button id="saveCategories">Zapisz kategorie</button><h4>Dodaj własną kategorię</h4><div class="row"><input id="newCategoryName" maxlength="30" placeholder="Nazwa kategorii"><button id="addCategory">Dodaj kategorię</button></div></div>
 <div class="card"><div class="row"><div><span class="badge" id="turnBadge">Oczekiwanie</span></div><div class="center"><b id="score">Punkty: 0</b></div></div>
 <div id="wordArea" class="word">—</div><p id="roleText" class="center muted"></p>
 <div class="center" id="turnControls"><button class="good" id="correct">✓ Zaproponuj zaliczenie</button><button class="secondary" id="skip">Pomiń hasło</button></div>

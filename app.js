@@ -35,12 +35,23 @@ async function refresh(){
   db.from("round_decisions").select("*").eq("room_id",roomId).eq("status","pending").maybeSingle()
  ]);
  if(re||pe||we||de){msg("Błąd odczytu. Sprawdź migrację SQL i uprawnienia Supabase.");return}
- room=r;players=p;words=w;decision=d;\n const {data:cats,error:ce}=await db.from("room_categories").select("*").eq("room_id",roomId).order("name");\n if(ce){msg("Błąd odczytu kategorii: "+ce.message);return} customCategories=cats||[];
+ room=r;players=p;words=w;decision=d;
+ const {data:cats,error:ce}=await db.from("room_categories").select("*").eq("room_id",roomId).order("name");
+ if(ce){msg("Błąd odczytu kategorii: "+ce.message);return} customCategories=cats||[];
+ const {data:cats,error:ce}=await db.from("room_categories").select("*").eq("room_id",roomId).order("name");
+ if(ce){msg("Błąd odczytu kategorii: "+ce.message);return} customCategories=cats||[];
  if(decision){const {data:v,error:ve}=await db.from("decision_votes").select("*").eq("room_id",roomId).eq("decision_id",decision.id);if(ve){msg("Nie udało się pobrać głosów.");return}votes=v||[]}else votes=[];
  render();
 }
 function render(){
- $("players").innerHTML=players.map(p=>`<span class="badge">${escapeHtml(p.nick)} · ${p.score} pkt</span>`).join(" ");
+ const isHost=room.host_auth_id===authUserId;
+ const me=players.find(p=>p.id===playerId), canManage=isHost||me?.role==="admin";
+ $("players").innerHTML=players.map(p=>`<div class="person"><span>${escapeHtml(p.nick)} ${p.auth_user_id===room.host_auth_id?'<b class="role-tag">TWÓRCA</b>':p.role==="admin"?'<b class="role-tag">ADMIN</b>':""} · ${p.score} pkt</span>${isHost&&p.id!==playerId?`<span><button class="tiny secondary" onclick="setAdmin('${p.id}',${p.role!=="admin"})">${p.role==="admin"?"Odbierz admina":"Daj admina"}</button><button class="tiny danger" onclick="kickPlayer('${p.id}')">Wyrzuć</button></span>`:""}</div>`).join("");
+ $("hostTools").classList.toggle("hidden",!canManage);
+ $("hostToolsHint").textContent=isHost?"Jesteś twórcą lobby. Możesz zarządzać graczami i kategoriami.":"Masz uprawnienia administratora.";
+ const cats=[...CATEGORIES,...customCategories.map(c=>c.name)];
+ $("categoryChoices").innerHTML=cats.map(c=>`<label class="check-category"><input type="checkbox" value="${escapeHtml(c)}" ${(room.enabled_categories||CATEGORIES).includes(c)?"checked":""}> ${escapeHtml(c)}</label>`).join("");
+ $("categoryChoices").querySelectorAll("input").forEach(el=>el.disabled=!canManage); $("saveCategories").disabled=!canManage;
  $("wordCount").textContent=words.length;
  const active=players.find(p=>p.id===room.current_player_id);
  $("turnBadge").textContent=active?`Teraz: ${active.nick}`:"Gra nie rozpoczęta";
@@ -61,7 +72,9 @@ function render(){
   $("voteButtons").classList.toggle("hidden",isGuesser||mine);
  }
  $("nextTurn").classList.toggle("hidden",room.host_auth_id!==authUserId||!!decision);
- const allCats=[...CATEGORIES,...customCategories.map(c=>c.name)];\n $("categoryFilter").innerHTML=["Wszystkie",...allCats].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");\n $("newCategory").innerHTML=allCats.map(c=>`<option>${escapeHtml(c)}</option>`).join("");
+ const allCats=[...CATEGORIES,...customCategories.map(c=>c.name)];
+ $("categoryFilter").innerHTML=["Wszystkie",...allCats].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");
+ $("newCategory").innerHTML=allCats.map(c=>`<option>${escapeHtml(c)}</option>`).join("");
  const visible=selectedCategory==="Wszystkie"?words:words.filter(w=>w.category===selectedCategory);
  $("wordList").innerHTML=visible.slice(-35).reverse().map(w=>`<span class="badge">${escapeHtml(w.category||"Własne")}: ${escapeHtml(w.word)}</span>`).join(" ");
  msg(players.length+" graczy w pokoju · bez limitu czasu");
@@ -164,6 +177,10 @@ async function addCategory(){
  const {error}=await db.rpc("add_room_category",{p_room_id:roomId,p_name:name});
  if(error)alert(error.message);else{$("newCategoryName").value="";await broadcast();await refresh()}
 }
+async function setAdmin(targetPlayerId,makeAdmin){const {error}=await db.rpc("host_set_player_admin",{p_room_id:roomId,p_player_id:targetPlayerId,p_make_admin:makeAdmin});if(error)alert(error.message);else{await broadcast();await refresh()}}
+async function kickPlayer(targetPlayerId){if(!confirm("Na pewno wyrzucić tę osobę z lobby?"))return;const {error}=await db.rpc("host_kick_player",{p_room_id:roomId,p_player_id:targetPlayerId});if(error)alert(error.message);else{await broadcast();await refresh()}}
+async function saveCategories(){const selected=[...$("categoryChoices").querySelectorAll("input:checked")].map(x=>x.value);if(!selected.length)return alert("Wybierz przynajmniej jedną kategorię.");const {error}=await db.rpc("host_set_room_categories",{p_room_id:roomId,p_categories:selected});if(error)alert(error.message);else{await broadcast();await refresh();alert("Zapisano kategorie.")}}
+async function addCategory(){const name=$("newCategoryName").value.trim();if(!name)return;const {error}=await db.rpc("add_room_category",{p_room_id:roomId,p_name:name});if(error)alert(error.message);else{$("newCategoryName").value="";await broadcast();await refresh()}}
 async function addWord(){
  const word=$("newWord").value.trim(),category=$("newCategory").value;
  if(!word)return;
@@ -192,7 +209,10 @@ async function leave(){
 $("create").onclick=beginRoom;$("join").onclick=joinRoom;$("copyInvite").onclick=copyInviteLink;$("addWord").onclick=addWord;
 $("correct").onclick=()=>proposeDecision("correct");$("skip").onclick=()=>proposeDecision("skip");
 $("voteYes").onclick=()=>castVote(true);$("voteNo").onclick=()=>castVote(false);
-$("nextTurn").onclick=nextTurn;$("leave").onclick=leave;\n$("saveCategories").onclick=saveCategories;$("addCategory").onclick=addCategory;\nwindow.setAdmin=setAdmin;window.kickPlayer=kickPlayer;
+$("nextTurn").onclick=nextTurn;$("leave").onclick=leave;
+$("saveCategories").onclick=saveCategories;$("addCategory").onclick=addCategory;window.setAdmin=setAdmin;window.kickPlayer=kickPlayer;
+$("saveCategories").onclick=saveCategories;$("addCategory").onclick=addCategory;
+window.setAdmin=setAdmin;window.kickPlayer=kickPlayer;
 $("categoryFilter").onchange=e=>{selectedCategory=e.target.value;render()};
 if(inviteCode){
  $("create").classList.add("hidden");
