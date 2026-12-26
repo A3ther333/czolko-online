@@ -175,10 +175,6 @@ async function addCategory(){
  const {error}=await db.rpc("add_room_category",{p_room_id:roomId,p_name:name});
  if(error)alert(error.message);else{$("newCategoryName").value="";await broadcast();await refresh()}
 }
-async function setAdmin(targetPlayerId,makeAdmin){const {error}=await db.rpc("host_set_player_admin",{p_room_id:roomId,p_player_id:targetPlayerId,p_make_admin:makeAdmin});if(error)alert(error.message);else{await broadcast();await refresh()}}
-async function kickPlayer(targetPlayerId){if(!confirm("Na pewno wyrzucić tę osobę z lobby?"))return;const {error}=await db.rpc("host_kick_player",{p_room_id:roomId,p_player_id:targetPlayerId});if(error)alert(error.message);else{await broadcast();await refresh()}}
-async function saveCategories(){const selected=[...$("categoryChoices").querySelectorAll("input:checked")].map(x=>x.value);if(!selected.length)return alert("Wybierz przynajmniej jedną kategorię.");const {error}=await db.rpc("host_set_room_categories",{p_room_id:roomId,p_categories:selected});if(error)alert(error.message);else{await broadcast();await refresh();alert("Zapisano kategorie.")}}
-async function addCategory(){const name=$("newCategoryName").value.trim();if(!name)return;const {error}=await db.rpc("add_room_category",{p_room_id:roomId,p_name:name});if(error)alert(error.message);else{$("newCategoryName").value="";await broadcast();await refresh()}}
 async function addWord(){
  const word=$("newWord").value.trim(),category=$("newCategory").value;
  if(!word)return;
