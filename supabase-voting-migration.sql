@@ -304,13 +304,17 @@ declare
   v_has_decision boolean := false;
   v_was_current boolean := false;
 begin
-  select id,room_id into v_player,v_room_id
+  select room_id into v_room_id
     from public.players
    where auth_user_id = auth.uid()
-   order by joined_at desc limit 1 for update;
-  if v_player is null then return; end if;
+   order by joined_at desc limit 1;
+  if v_room_id is null then return; end if;
 
   perform 1 from public.rooms where id=v_room_id for update;
+  select id into v_player from public.players
+   where room_id=v_room_id and auth_user_id=auth.uid()
+   order by joined_at desc limit 1 for update;
+  if v_player is null then return; end if;
   select current_player_id = v_player into v_was_current
     from public.rooms where id=v_room_id;
 
