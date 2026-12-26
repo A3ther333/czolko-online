@@ -182,7 +182,9 @@ async function addWord(){
  if(error)alert(error.message);else{$("newWord").value="";await broadcast();await refresh()}
 }
 async function proposeDecision(kind){
- const {error}=await db.rpc("create_round_decision",{p_room_id:roomId,p_kind:kind,p_category:selectedCategory});
+ const enabled=(room.enabled_categories||CATEGORIES).filter(c=>c!=="Wszystkie");
+ const roundCategory=enabled.length?enabled[Math.floor(Math.random()*enabled.length)]:"Wszystkie";
+ const {error}=await db.rpc("create_round_decision",{p_room_id:roomId,p_kind:kind,p_category:roundCategory});
  if(error)alert(error.message);else{await broadcast();await refresh()}
 }
 async function castVote(voteYes){
@@ -204,7 +206,6 @@ $("create").onclick=beginRoom;$("join").onclick=joinRoom;$("copyInvite").onclick
 $("correct").onclick=()=>proposeDecision("correct");$("skip").onclick=()=>proposeDecision("skip");
 $("voteYes").onclick=()=>castVote(true);$("voteNo").onclick=()=>castVote(false);
 $("nextTurn").onclick=nextTurn;$("leave").onclick=leave;
-$("saveCategories").onclick=saveCategories;$("addCategory").onclick=addCategory;window.setAdmin=setAdmin;window.kickPlayer=kickPlayer;
 $("saveCategories").onclick=saveCategories;$("addCategory").onclick=addCategory;
 window.setAdmin=setAdmin;window.kickPlayer=kickPlayer;
 $("categoryFilter").onchange=e=>{selectedCategory=e.target.value;render()};
