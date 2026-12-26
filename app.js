@@ -87,8 +87,7 @@ async function beginRoom(){
  if(error)return alert(error.message);roomId=r.id;
  const {data:p,error:e}=await db.from("players").insert({room_id:roomId,nick,auth_user_id:authUserId}).select("id").single();
  if(e)return alert(e.message);playerId=p.id;
- const {error:hostError}=await db.from("rooms").update({host_id:playerId}).eq("id",roomId);
- if(hostError)return alert(hostError.message);
+
  try{await seedWords()}catch(err){alert("Pokój utworzony, ale nie udało się dodać gotowych haseł: "+err.message)}
  const {error:startError}=await db.rpc("start_room",{p_room_id:roomId});
  if(startError)alert("Pokój utworzony, ale nie udało się rozpocząć rundy: "+startError.message);
