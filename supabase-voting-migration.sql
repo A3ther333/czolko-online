@@ -267,6 +267,9 @@ declare
 begin
   perform 1 from public.rooms where id = p_room_id and host_auth_id = auth.uid() for update;
   if not found then raise exception 'Tylko host może zmienić kolejkę.'; end if;
+  if exists(select 1 from public.round_decisions where room_id=p_room_id and status='pending') then
+    raise exception 'Najpierw zakończ głosowanie.';
+  end if;
   select current_player_id into v_current from public.rooms where id = p_room_id;
   select p.id into v_next
     from public.players p
