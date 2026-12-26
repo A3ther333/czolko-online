@@ -4,7 +4,8 @@ const SUPABASE_URL = "https://fagnrnvypomzakykengs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CFGE0BdDyHddqYwSw0HYzg_GT8csB2N";
 
 const $ = id => document.getElementById(id);
-let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], decision=null, votes=[], selectedCategory="Wszystkie";\nconst inviteCode = new URLSearchParams(location.search).get("room")?.trim().toUpperCase() || "";
+let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], decision=null, votes=[], selectedCategory="Wszystkie";
+const inviteCode = new URLSearchParams(location.search).get("room")?.trim().toUpperCase() || "";
 const CATEGORIES = ["Postacie z filmów i gier","Gry","Filmy i seriale","Zwierzęta","Jedzenie","Losowe","Osoby"];
 
 const STARTER = {
@@ -79,7 +80,13 @@ async function ensureAuth(){
  if(!data?.user)throw new Error("Supabase nie zwrócił użytkownika po logowaniu anonimowym.");
  authUserId=data.user.id;return authUserId;
 }
-async function copyInviteLink(){\n const url=new URL(location.href);\n url.searchParams.set("room",roomCode);\n try{await navigator.clipboard.writeText(url.toString());alert("Link zaproszenia skopiowany! Wyślij go znajomym.");}\n catch(e){window.prompt("Skopiuj link zaproszenia:",url.toString());}\n}\nasync function beginRoom(){
+async function copyInviteLink(){
+ const url=new URL(location.href);
+ url.searchParams.set("room",roomCode);
+ try{await navigator.clipboard.writeText(url.toString());alert("Link zaproszenia skopiowany! Wyślij go znajomym.");}
+ catch(e){window.prompt("Skopiuj link zaproszenia:",url.toString());}
+}
+async function beginRoom(){
  nick=$("nick").value.trim();if(!nick)return alert("Wpisz swój nick.");
  try{await ensureAuth()}catch(e){return alert("Nie udało się zalogować anonimowo. Włącz Anonymous Sign-Ins w Supabase Authentication → Providers. "+e.message)}
  roomCode=randomCode();
@@ -143,6 +150,13 @@ $("correct").onclick=()=>proposeDecision("correct");$("skip").onclick=()=>propos
 $("voteYes").onclick=()=>castVote(true);$("voteNo").onclick=()=>castVote(false);
 $("nextTurn").onclick=nextTurn;$("leave").onclick=leave;
 $("categoryFilter").onchange=e=>{selectedCategory=e.target.value;render()};
-if(inviteCode){\n $("create").classList.add("hidden");\n $("roomCode").classList.add("hidden");\n $("join").textContent="Dołącz do pokoju";\n $("inviteNotice").classList.remove("hidden");\n $("roomCode").value=inviteCode;\n}\nif(SUPABASE_URL.startsWith("http")&&!SUPABASE_KEY.startsWith("WKLEJ")){
+if(inviteCode){
+ $("create").classList.add("hidden");
+ $("roomCode").classList.add("hidden");
+ $("join").textContent="Dołącz do pokoju";
+ $("inviteNotice").classList.remove("hidden");
+ $("roomCode").value=inviteCode;
+}
+if(SUPABASE_URL.startsWith("http")&&!SUPABASE_KEY.startsWith("WKLEJ")){
  db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 }else{$("configError").classList.remove("hidden")}
