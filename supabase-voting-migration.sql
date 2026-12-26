@@ -364,8 +364,12 @@ begin
     select id,auth_user_id into v_next,v_next_auth
       from public.players
      where room_id=v_room_id order by joined_at,id limit 1;
-    update public.rooms set host_id=v_next,host_auth_id=v_next_auth
-     where id=v_room_id;
+    if v_next is not null then
+      update public.rooms set host_id=v_next,host_auth_id=v_next_auth
+       where id=v_room_id;
+    else
+      update public.rooms set host_auth_id=null where id=v_room_id;
+    end if;
   end if;
 
   if not exists(select 1 from public.players where room_id=v_room_id) then
