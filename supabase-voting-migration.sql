@@ -299,29 +299,43 @@ declare
   v_total integer;
   v_required integer;
   v_next uuid;
+  v_next_auth uuid;
   v_word text;
+  v_has_decision boolean := false;
+  v_was_current boolean := false;
 begin
-  select id,room_id into v_player,v_room_id from public.players
-   where auth_user_id = auth.uid() order by joined_at desc limit 1 for update;
+  select id,room_id into v_player,v_room_id
+    from public.players
+   where auth_user_id = auth.uid()
+   order by joined_at desc limit 1 for update;
   if v_player is null then return; end if;
+
   perform 1 from public.rooms where id=v_room_id for update;
+  select current_player_id = v_player into v_was_current
+    from public.rooms where id=v_room_id;
 
   select * into d from public.round_decisions
    where room_id=v_room_id and status='pending' for update;
+  v_has_decision := found;
 
   delete from public.players where id=v_player;
 
-  if found then
+  if v_has_decision then
     if d.guesser_player_id = v_player then
-      update public.round_decisions set status='rejected',resolved_at=now() where id=d.id;
+      update public.round_decisions
+         set status='rejected',resolved_at=now()
+       where id=d.id;
       v_was_current := true;
     else
       select count(*) into v_eligible from public.players
-       where room_id=v_room_id and auth_user_id is not null and id<>d.guesser_player_id;
+       where room_id=v_room_id and auth_user_id is not null
+         and id<>d.guesser_player_id;
       select count(*) filter(where vote_yes),count(*) into v_yes,v_total
-       from public.decision_votes where decision_id=d.id;
+        from public.decision_votes where decision_id=d.id;
       v_required := ceil(v_eligible::numeric/2)::integer;
-      update public.round_decisions set eligible_count=v_eligible,required_yes=v_required where id=d.id;
+      update public.round_decisions
+         set eligible_count=v_eligible,required_yes=v_required
+       where id=d.id;
       if v_eligible=0 then
         perform public._complete_round_decision(d.id,'rejected');
       elsif v_yes>=v_required then
@@ -335,17 +349,25 @@ begin
   if v_was_current then
     select id into v_next from public.players
      where room_id=v_room_id order by joined_at,id limit 1;
-    select word into v_word from public.words where room_id=v_room_id order by random() limit 1;
-    update public.rooms set current_player_id=v_next,current_word=v_word where id=v_room_id;
+    select word into v_word from public.words
+     where room_id=v_room_id order by random() limit 1;
+    update public.rooms
+       set current_player_id=v_next,current_word=v_word
+     where id=v_room_id;
   end if;
 
   if exists(select 1 from public.rooms where id=v_room_id and host_auth_id=auth.uid()) then
     select id,auth_user_id into v_next,v_next_auth
-      from public.players where room_id=v_room_id order by joined_at,id limit 1;
-    update public.rooms set host_id=v_next,host_auth_id=v_next_auth where id=v_room_id;
+      from public.players
+     where room_id=v_room_id order by joined_at,id limit 1;
+    update public.rooms set host_id=v_next,host_auth_id=v_next_auth
+     where id=v_room_id;
   end if;
+
   if not exists(select 1 from public.players where room_id=v_room_id) then
-    update public.rooms set current_player_id=null,current_word=null,host_auth_id=null where id=v_room_id;
+    update public.rooms
+       set current_player_id=null,current_word=null,host_auth_id=null
+     where id=v_room_id;
   end if;
 end;
 $$;
