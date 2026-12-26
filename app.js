@@ -93,6 +93,7 @@ async function restoreRoomSession(){
  let saved;
  try{saved=JSON.parse(localStorage.getItem(ROOM_SESSION_KEY)||"null")}catch(e){clearRoomSession();return false}
  if(!saved?.roomId||!saved?.playerId)return false;
+ if(inviteCode&&saved.roomCode&&saved.roomCode!==inviteCode)return false;
  try{
   const {data:{session},error:sessionError}=await db.auth.getSession();
   if(sessionError||!session?.user){clearRoomSession();return false}
