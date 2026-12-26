@@ -4,10 +4,9 @@
 alter table public.rooms
   add column if not exists last_activity_at timestamptz not null default now();
 
--- Preserve a sensible inactivity baseline for rooms that existed before this migration.
+-- Use the original creation time for rooms that existed before this migration.
 update public.rooms
-set last_activity_at = coalesce(created_at, now())
-where last_activity_at is null;
+set last_activity_at = coalesce(created_at, now());
 
 create or replace function public.touch_czolko_room_activity()
 returns trigger
@@ -18,6 +17,11 @@ as $$
 declare
   target_room_id uuid;
 begin
+  -- Cleanup deletes child rows; those deletions must not make an old room look active.
+  if current_setting('app.czolko_cleanup', true) = 'on' then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+
   if tg_table_name = 'rooms' then
     new.last_activity_at := now();
     return new;
@@ -33,9 +37,7 @@ begin
   set last_activity_at = now()
   where id = target_room_id;
 
-  if tg_op = 'DELETE' then
-    return old;
-  end if;
+  if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
 $$;
@@ -74,6 +76,8 @@ as $$
 declare
   deleted_rooms integer;
 begin
+  perform set_config('app.czolko_cleanup', 'on', true);
+
   -- Delete dependent records explicitly so cleanup does not rely on FK cascade settings.
   delete from public.decision_votes
   where room_id in (
