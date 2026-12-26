@@ -38,8 +38,6 @@ async function refresh(){
  room=r;players=p;words=w;decision=d;
  const {data:cats,error:ce}=await db.from("room_categories").select("*").eq("room_id",roomId).order("name");
  if(ce){msg("Błąd odczytu kategorii: "+ce.message);return} customCategories=cats||[];
- const {data:cats,error:ce}=await db.from("room_categories").select("*").eq("room_id",roomId).order("name");
- if(ce){msg("Błąd odczytu kategorii: "+ce.message);return} customCategories=cats||[];
  if(decision){const {data:v,error:ve}=await db.from("decision_votes").select("*").eq("room_id",roomId).eq("decision_id",decision.id);if(ve){msg("Nie udało się pobrać głosów.");return}votes=v||[]}else votes=[];
  render();
 }
