@@ -95,6 +95,7 @@ async function joinRoom(){
  try{await ensureAuth()}catch(e){return alert("Nie udało się zalogować anonimowo. Włącz Anonymous Sign-Ins w Supabase Authentication → Providers. "+e.message)}
  const {data:r,error}=await db.from("rooms").select("*").eq("code",roomCode).single();
  if(error||!r)return alert("Nie znaleziono pokoju.");
+ if(!r.host_auth_id)return alert("Ten pokój został utworzony przed aktualizacją. Utwórz nowy pokój, aby korzystać z głosowania.");
  roomId=r.id;playerId=crypto.randomUUID();
  const {error:e}=await db.from("players").insert({id:playerId,room_id:roomId,nick,auth_user_id:authUserId});
  if(e)return alert(e.message);await enterChannel();showGame();await refresh();
