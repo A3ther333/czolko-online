@@ -31,7 +31,7 @@ async function refresh(){
  const [{data:r,error:re},{data:p,error:pe},{data:w,error:we},{data:pw,error:pwe},{data:d,error:de}]=await Promise.all([
   db.from("rooms").select("*").eq("id",roomId).single(),
   db.from("players").select("*").eq("room_id",roomId).order("joined_at"),
-  db.from("words").select("*").eq("room_id",roomId).order("created_at"),
+  db.from("words").select("id,category,created_at").eq("room_id",roomId).order("created_at"),
   db.from("player_words").select("player_id,word").eq("room_id",roomId),
   db.from("round_decisions").select("*").eq("room_id",roomId).eq("status","pending").maybeSingle()
  ]);
@@ -76,7 +76,7 @@ function render(){
  $("categoryFilter").innerHTML=["Wszystkie",...allCats].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");
  $("newCategory").innerHTML=allCats.map(c=>`<option>${escapeHtml(c)}</option>`).join("");
  const visible=selectedCategory==="Wszystkie"?words:words.filter(w=>w.category===selectedCategory);
- $("wordList").innerHTML=visible.slice(-35).reverse().map(w=>`<span class="badge">${escapeHtml(w.category||"Własne")}: ${escapeHtml(w.word)}</span>`).join(" ");
+ $("wordList").textContent=visible.length?visible.length+" haseł w wybranej puli. Treść haseł jest ukryta.":"Brak haseł w tej kategorii.";
  msg(players.length+" graczy w pokoju · bez limitu czasu");
 }
 async function broadcast(){if(channel)await channel.send({type:"broadcast",event:"refresh",payload:{}})}
