@@ -31,9 +31,9 @@ small{color:var(--muted)}.center{text-align:center}label{display:block;margin-to
 <div id="hostTools" class="card hidden"><h3>Zarządzanie lobby</h3><p id="hostToolsHint" class="muted"></p><h4>Aktywne kategorie</h4><div id="categoryChoices"></div><button id="saveCategories">Zapisz kategorie</button><h4>Dodaj własną kategorię</h4><div class="row"><input id="newCategoryName" maxlength="30" placeholder="Nazwa kategorii"><button id="addCategory">Dodaj kategorię</button></div></div>
 <div class="card"><div class="row"><div><span class="badge" id="turnBadge">Oczekiwanie</span></div><div class="center"><b id="score">Punkty: 0</b></div></div>
 <div id="wordArea" class="word">—</div><p id="roleText" class="center muted"></p>
-<div class="center" id="turnControls"><button class="good" id="correct">✓ Zaproponuj zaliczenie</button><button class="secondary" id="skip">Pomiń hasło</button></div>
+<div class="center" id="turnControls"><button class="good" id="correct">✓ Zgadłem</button><button class="secondary" id="nextTurn">Następna osoba</button></div>
 <div id="votePanel" class="card center hidden"><h3 id="voteTitle">Głosowanie</h3><div id="voteStatus" class="notice">Oczekiwanie na głosy…</div><div class="row" id="voteButtons"><button class="good" id="voteYes">Tak, hasło zostało poprawnie zgadnięte</button><button class="secondary" id="voteNo">Nie</button></div><p id="voteHint" class="muted"></p></div>
-<div class="center"><button class="secondary" id="nextTurn">Następna osoba</button></div></div>
+</div>
 <div class="card"><h3>Dodaj własne hasło</h3><div class="row"><input id="newWord" maxlength="60" placeholder="Wpisz hasło"><select id="newCategory"></select><button id="addWord">Dodaj</button></div><small>Hasła dodane tutaj trafiają do wspólnej puli tego pokoju.</small></div>
 <div class="card"><p class="muted">Własne hasła są zapisywane w pokoju i widoczne dla wszystkich.</p><button class="secondary" id="leave">Opuść pokój</button></div></div><aside class="card players-side"><h3>Gracze w lobby</h3><div id="players"></div></aside></div>
 </section>
