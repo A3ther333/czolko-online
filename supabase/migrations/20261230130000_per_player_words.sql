@@ -246,4 +246,9 @@ begin
   end if;
 end $$;
 
+-- Nie udostępniaj treści wspólnej puli przez API, bo mogłaby zdradzić
+-- hasło przypisane aktualnie zalogowanemu graczowi.
+revoke all on public.words from anon, authenticated;
+grant select (id, category, created_at), insert on public.words to authenticated;
+
 commit;
