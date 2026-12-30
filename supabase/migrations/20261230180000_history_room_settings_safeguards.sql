@@ -12,12 +12,9 @@ alter table public.rooms drop constraint if exists rooms_winning_score_check;
 alter table public.rooms add constraint rooms_winning_score_check
   check (winning_score between 1 and 100);
 
--- Ochrona bazodanowa: jeden głos danego gracza na daną rundę
--- oraz tylko jedna nierozstrzygnięta runda w pokoju.
-create unique index if not exists decision_votes_one_vote_per_player
-  on public.decision_votes(decision_id, voter_player_id);
-create unique index if not exists round_decisions_one_pending_per_room
-  on public.round_decisions(room_id) where status = 'pending';
+-- Ochrona przed podwójnym głosowaniem i równoległymi rundami jest już
+-- wymuszona przez UNIQUE(decision_id, voter_player_id) oraz indeks
+-- one_pending_decision_per_room z wcześniejszej migracji. Nie dublujemy ich tutaj.
 
 create or replace function public.host_set_room_settings(
   p_room_id uuid,
