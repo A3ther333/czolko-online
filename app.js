@@ -153,8 +153,11 @@ async function joinRoom(){
  if(error||!r)return alert("Nie znaleziono pokoju.");
  if(!r.host_auth_id)return alert("Ten pokój został utworzony przed aktualizacją. Utwórz nowy pokój, aby korzystać z głosowania.");
  roomId=r.id;
- const {data:p,error:e}=await db.from("players").insert({room_id:roomId,nick,auth_user_id:authUserId}).select("id").single();
- if(e)return alert(e.message);playerId=p.id;saveRoomSession();await enterChannel();showGame();await refresh();
+ const {data:existing,error:existingError}=await db.from("players").select("id,nick").eq("room_id",roomId).eq("auth_user_id",authUserId).maybeSingle();
+ if(existingError)return alert(existingError.message);
+ if(existing){playerId=existing.id;nick=existing.nick;$("nick").value=nick;}
+ else{const {data:p,error:e}=await db.from("players").insert({room_id:roomId,nick,auth_user_id:authUserId}).select("id").single();if(e)return alert(e.message);playerId=p.id;}
+ saveRoomSession();await enterChannel();showGame();await refresh();
 }
 async function enterChannel(){
  channel=db.channel("room-"+roomId)
