@@ -49,7 +49,10 @@ function render(){
  const me=players.find(p=>p.id===playerId), canManage=isHost||me?.role==="admin";
  $("players").innerHTML=[...players].sort((a,b)=>(b.score||0)-(a.score||0)).map(p=>`<div class="person"><span>${escapeHtml(p.nick)} ${p.auth_user_id===room.host_auth_id?'<b class="role-tag">TWÓRCA</b>':p.role==="admin"?'<b class="role-tag">ADMIN</b>':""} · ${p.score} pkt</span>${isHost&&p.id!==playerId?`<span><button class="tiny secondary" onclick="setAdmin('${p.id}',${p.role!=="admin"})">${p.role==="admin"?"Odbierz admina":"Daj admina"}</button><button class="tiny danger" onclick="kickPlayer('${p.id}')">Wyrzuć</button></span>`:""}</div>`).join("");
  $("hostTools").classList.toggle("hidden",!canManage);
- $("hostToolsHint").textContent=isHost?"Jesteś twórcą lobby. Możesz zarządzać graczami i kategoriami.":"Masz uprawnienia administratora.";
+ $("hostToolsHint").textContent=isHost?"Jesteś twórcą lobby. Możesz zarządzać graczami, kategoriami i ustawieniami.":"Masz uprawnienia administratora.";
+ $("roomSettings").classList.toggle("hidden",!isHost);
+ $("turnDuration").value=String(room.turn_duration_seconds||60);
+ $("winningScore").value=String(room.winning_score||10);
  const cats=[...CATEGORIES,...customCategories.map(c=>c.name)];
  $("categoryChoices").innerHTML=cats.map(c=>`<label class="check-category"><input type="checkbox" value="${escapeHtml(c)}" ${(room.enabled_categories||CATEGORIES).includes(c)?"checked":""}> ${escapeHtml(c)}</label>`).join("");
  $("categoryChoices").querySelectorAll("input").forEach(el=>el.disabled=!canManage); $("saveCategories").disabled=!canManage;
