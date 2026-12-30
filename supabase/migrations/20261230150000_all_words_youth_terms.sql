@@ -12,14 +12,7 @@ join lateral (
   limit 1
 ) host_player on true
 cross join (values
- ('Sigma'), ('Rizz'), ('Aura'), ('Cringe'), ('Rel'), ('Essa'), ('Delulu'),
- ('Brainrot'), ('Skibidi'), ('NPC'), ('POV'), ('Sus'), ('Przypał'), ('Beka'),
- ('Sztos'), ('Odklejka'), ('Flex'), ('Drip'), ('Vibe'), ('Mood'), ('Ghostować'),
- ('Shipować'), ('Simp'), ('Boomer'), ('Zoomer'), ('Giga Chad'), ('Touch grass'),
- ('Yapować'), ('Yapper'), ('Lore'), ('Canon event'), ('Side quest'), ('Aura points'),
- ('W'), ('L'), ('Womp womp'), ('Cooked'), ('Based'), ('Fr'), ('Ngl'), ('Slay'),
- ('Lowkey'), ('Highkey'), ('Random'), ('Gyat'), ('Rizzler'), ('Fanum tax'),
- ('Ohio'), ('Mewing'), ('Mogować')
+  ('Kukiryn'), ('LARP'), ('Brainrot'), ('Sigma')
 ) as v(word)
 where not exists (
   select 1 from public.words existing
