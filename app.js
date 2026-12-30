@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://fagnrnvypomzakykengs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CFGE0BdDyHddqYwSw0HYzg_GT8csB2N";
 
 const $ = id => document.getElementById(id);
-let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], playerWords=[], decision=null, votes=[], selectedCategory="Wszystkie", customCategories=[];
+let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], playerWords=[], decision=null, votes=[], selectedCategory="Wszystkie", customCategories=[], timerInterval=null, timerAdvanceBusy=false;
 const inviteCode = new URLSearchParams(location.search).get("room")?.trim().toUpperCase() || "";
 const ROOM_SESSION_KEY = "czolko_online_room_session";
 function saveRoomSession(){try{localStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({roomId,roomCode,playerId}));}catch(e){console.warn("Nie udało się zapisać sesji pokoju:",e)}}
@@ -17,7 +17,7 @@ const STARTER = {
 "Filmy i seriale": ["Avengers","Titanic","Shrek","Harry Potter","Władca Pierścieni","Wednesday","Stranger Things","Squid Game","Gra o tron","Breaking Bad","The Walking Dead","Dom z papieru","Peaky Blinders","The Boys","Rick i Morty","The Simpsons","Przyjaciele","Sherlock","Wiedźmin","Arcane","Avatar","Kraina lodu","Toy Story","Kung Fu Panda","Kevin sam w domu","Piraci z Karaibów","Szybcy i wściekli","Mission: Impossible","John Wick","Interstellar","Incepcja","Joker","Deadpool i Wolverine"],
 "Zwierzęta": ["Pies","Kot","Lew","Tygrys","Słoń","Żyrafa","Pingwin","Delfin","Rekin","Wieloryb","Koń","Krowa","Świnia","Owca","Koza","Królik","Chomik","Papuga","Orzeł","Sowa","Nietoperz","Lis","Wilk","Niedźwiedź","Panda","Koala","Kangur","Żółw","Krokodyl","Wąż","Żaba","Jeż","Wiewiórka","Flaming","Paw","Ośmiornica","Meduza","Pszczoła","Motyl","Mrówka"],
 "Jedzenie": ["Pizza","Burger","Sushi","Kebab","Pierogi","Schabowy","Rosół","Pomidorowa","Naleśniki","Spaghetti","Lasagne","Hot dog","Frytki","Zapiekanka","Tosty","Kluski śląskie","Gołąbki","Bigos","Żurek","Pączek","Donut","Lody","Sernik","Szarlotka","Wafelek","Czekolada","Popcorn","Chipsy","Taco","Burrito","Ramen","Kurczak","Sałatka","Arbuz","Truskawki","Banan","Ogórek","Ketchup","Majonez","Nutella"],
-"Losowe": ["Kukiryn","LARP","Brainrot","Sigma","Pralka",,"Odkurzacz","Telefon","Laptop","Klawiatura","Myszka komputerowa","Telewizor","Pilot","Lodówka","Mikrofalówka","Poduszka","Koc","Szczoteczka do zębów","Parasol","Walizka","Rower","Hulajnoga","Autobus","Samolot","Pociąg","Winda","Basen","Szkoła","Biblioteka","Siłownia","Kino","Plaża","Wulkan","Tęcza","Kosmos","Dinozaur","Robot","Astronauta","Złodziej","Detektyw","Superbohater","Kaktus","Zegar","Okulary","Skarpetki"],
+"Losowe": ["Kukiryn","LARP","Brainrot","Sigma","Pralka","Odkurzacz","Telefon","Laptop","Klawiatura","Myszka komputerowa","Telewizor","Pilot","Lodówka","Mikrofalówka","Poduszka","Koc","Szczoteczka do zębów","Parasol","Walizka","Rower","Hulajnoga","Autobus","Samolot","Pociąg","Winda","Basen","Szkoła","Biblioteka","Siłownia","Kino","Plaża","Wulkan","Tęcza","Kosmos","Dinozaur","Robot","Astronauta","Złodziej","Detektyw","Superbohater","Kaktus","Zegar","Okulary","Skarpetki"],
 "Osoby": ["Friz","Rezi","Robert Lewandowski","Kuba Wojewódzki","Sanah","Bedoes 2115","Mata","Quebonafide","Taco Hemingway","Doda","Dawid Podsiadło","Roksana Węgiel","Sylwia Grzeszczak","Maryla Rodowicz","Cleo","Blanka","Mrozu","Kizo","Young Leosia","Szpaku","Gimper","来?","Książulo","Wersow","Wojan","Łatwogang","Nitro","Isamu","Wardęga","Tromba","Mini Majk","Maksymilian 'Maks'","Robert Makłowicz","Magda Gessler","Iga Świątek","Robert Kubica","Kamil Stoch","Adam Małysz","Zbigniew Boniek","Andrzej Sapkowski","Cezary Pazura","Tomasz Karolak","Małgorzata Kożuchowska","Piotr Adamczyk","Michał Szpak","Ewa Farna","Cristiano Ronaldo","Lionel Messi","Neymar","Kylian Mbappé","Tom Holland","LeBron James","Michael Jordan","Elon Musk","Donald Trump","Barack Obama","Queen Elizabeth II","Albert Einstein","Mr Bean",]
 };
 // Usuwamy ewentualne literówki/duplikaty z puli osób.
@@ -26,7 +26,8 @@ STARTER["Osoby"] = [...new Set(STARTER["Osoby"].filter(x => !x.includes("来?") 
 const randomCode=()=>Math.random().toString(36).slice(2,8).toUpperCase();
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(t){$("status").textContent=t}
-function showGame(){$("setup").classList.add("hidden");$("game").classList.remove("hidden");$("codeView").textContent=roomCode}
+function showGame(){$("setup").classList.add("hidden");$("game").classList.remove("hidden");$("codeView").textContent=roomCode;if(!timerInterval)timerInterval=setInterval(updateTurnTimer,1000)}
+function updateTurnTimer(){if(!room||!room.current_player_id||!room.turn_started_at)return;const elapsed=Math.floor((Date.now()-new Date(room.turn_started_at).getTime())/1000);const left=Math.max(0,60-elapsed);const el=$("turnTimer");if(el)el.textContent=left+" s";if(left===0&&room.current_player_id===playerId&&!decision&&!timerAdvanceBusy){timerAdvanceBusy=true;nextTurn().finally(()=>{timerAdvanceBusy=false})}}
 async function refresh(){
  const [{data:r,error:re},{data:p,error:pe},{data:w,error:we},{data:pw,error:pwe},{data:d,error:de}]=await Promise.all([
   db.from("rooms").select("*").eq("id",roomId).single(),
@@ -45,7 +46,7 @@ async function refresh(){
 function render(){
  const isHost=room.host_auth_id===authUserId;
  const me=players.find(p=>p.id===playerId), canManage=isHost||me?.role==="admin";
- $("players").innerHTML=players.map(p=>`<div class="person"><span>${escapeHtml(p.nick)} ${p.auth_user_id===room.host_auth_id?'<b class="role-tag">TWÓRCA</b>':p.role==="admin"?'<b class="role-tag">ADMIN</b>':""} · ${p.score} pkt</span>${isHost&&p.id!==playerId?`<span><button class="tiny secondary" onclick="setAdmin('${p.id}',${p.role!=="admin"})">${p.role==="admin"?"Odbierz admina":"Daj admina"}</button><button class="tiny danger" onclick="kickPlayer('${p.id}')">Wyrzuć</button></span>`:""}</div>`).join("");
+ $("players").innerHTML=[...players].sort((a,b)=>(b.score||0)-(a.score||0)).map(p=>`<div class="person"><span>${escapeHtml(p.nick)} ${p.auth_user_id===room.host_auth_id?'<b class="role-tag">TWÓRCA</b>':p.role==="admin"?'<b class="role-tag">ADMIN</b>':""} · ${p.score} pkt</span>${isHost&&p.id!==playerId?`<span><button class="tiny secondary" onclick="setAdmin('${p.id}',${p.role!=="admin"})">${p.role==="admin"?"Odbierz admina":"Daj admina"}</button><button class="tiny danger" onclick="kickPlayer('${p.id}')">Wyrzuć</button></span>`:""}</div>`).join("");
  $("hostTools").classList.toggle("hidden",!canManage);
  $("hostToolsHint").textContent=isHost?"Jesteś twórcą lobby. Możesz zarządzać graczami i kategoriami.":"Masz uprawnienia administratora.";
  const cats=[...CATEGORIES,...customCategories.map(c=>c.name)];
@@ -77,7 +78,10 @@ function render(){
  $("newCategory").innerHTML=allCats.map(c=>`<option>${escapeHtml(c)}</option>`).join("");
  const visible=selectedCategory==="Wszystkie"?words:words.filter(w=>w.category===selectedCategory);
  $("wordList").textContent=visible.length?visible.length+" haseł w wybranej puli. Treść haseł jest ukryta.":"Brak haseł w tej kategorii.";
- msg(players.length+" graczy w pokoju · bez limitu czasu");
+ const winner=players.filter(p=>(p.score||0)>=10).sort((a,b)=>(b.score||0)-(a.score||0))[0];
+ $("winnerScreen").classList.toggle("hidden",!winner);
+ if(winner){$("game").classList.add("hidden");$("winnerName").textContent=winner.nick;$("winnerScore").textContent=winner.score+" punktów";}
+ msg(players.length+" graczy w pokoju · 60 sekund na turę · zwycięstwo od 10 punktów");
 }
 async function broadcast(){if(channel)await channel.send({type:"broadcast",event:"refresh",payload:{}})}
 async function seedWords(){
