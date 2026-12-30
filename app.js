@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://fagnrnvypomzakykengs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CFGE0BdDyHddqYwSw0HYzg_GT8csB2N";
 
 const $ = id => document.getElementById(id);
-let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], playerWords=[], decision=null, votes=[], history=[], selectedCategory="Wszystkie", customCategories=[], timerInterval=null, timerAdvanceBusy=false, voteBusy=false;
+let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], playerWords=[], decision=null, votes=[], history=[], selectedCategory="Wszystkie", customCategories=[], voteBusy=false;
 const inviteCode = new URLSearchParams(location.search).get("room")?.trim().toUpperCase() || "";
 const ROOM_SESSION_KEY = "czolko_online_room_session";
 function saveRoomSession(){try{localStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({roomId,roomCode,playerId}));}catch(e){console.warn("Nie udało się zapisać sesji pokoju:",e)}}
@@ -26,8 +26,7 @@ STARTER["Osoby"] = [...new Set(STARTER["Osoby"].filter(x => !x.includes("来?") 
 const randomCode=()=>Math.random().toString(36).slice(2,8).toUpperCase();
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(t){$("status").textContent=t}
-function showGame(){$("setup").classList.add("hidden");$("game").classList.remove("hidden");$("codeView").textContent=roomCode;if(!timerInterval)timerInterval=setInterval(updateTurnTimer,1000)}
-function updateTurnTimer(){if(!room||!room.current_player_id||!room.turn_started_at)return;const duration=Math.max(10,Math.min(300,Number(room.turn_duration_seconds)||60));const elapsed=Math.floor((Date.now()-new Date(room.turn_started_at).getTime())/1000);const left=Math.max(0,duration-elapsed);const el=$("turnTimer");if(el)el.textContent=left+" s";if(left===0&&room.current_player_id===playerId&&!decision&&!timerAdvanceBusy){timerAdvanceBusy=true;nextTurn().finally(()=>{timerAdvanceBusy=false})}}
+function showGame(){$("setup").classList.add("hidden");$("game").classList.remove("hidden");$("codeView").textContent=roomCode}
 async function refresh(){
  const [{data:r,error:re},{data:p,error:pe},{data:w,error:we},{data:pw,error:pwe},{data:d,error:de},{data:h,error:he}]=await Promise.all([
   db.from("rooms").select("*").eq("id",roomId).single(),
@@ -51,7 +50,6 @@ function render(){
  $("hostTools").classList.toggle("hidden",!canManage);
  $("hostToolsHint").textContent=isHost?"Jesteś twórcą lobby. Możesz zarządzać graczami, kategoriami i ustawieniami.":"Masz uprawnienia administratora.";
  $("roomSettings").classList.toggle("hidden",!isHost);
- $("turnDuration").value=String(room.turn_duration_seconds||60);
  $("winningScore").value=String(room.winning_score||10);
  const cats=[...CATEGORIES,...customCategories.map(c=>c.name)];
  $("categoryChoices").innerHTML=cats.map(c=>`<label class="check-category"><input type="checkbox" value="${escapeHtml(c)}" ${(room.enabled_categories||CATEGORIES).includes(c)?"checked":""}> ${escapeHtml(c)}</label>`).join("");
@@ -85,7 +83,7 @@ function render(){
  const winner=players.filter(p=>(p.score||0)>=(Number(room.winning_score)||10)).sort((a,b)=>(b.score||0)-(a.score||0))[0];
  $("winnerScreen").classList.toggle("hidden",!winner);
  if(winner){$("game").classList.add("hidden");$("winnerName").textContent=winner.nick;$("winnerScore").textContent=winner.score+" punktów";}
- const duration=Number(room.turn_duration_seconds)||60, target=Number(room.winning_score)||10;
+ const target=Number(room.winning_score)||10;
  $("historyList").innerHTML=history.length?history.map(h=>{const who=players.find(p=>p.id===h.guesser_player_id)?.nick||"Gracz, który opuścił pokój";const kind=h.kind==="correct"?"Zgadłem":"Pominięcie";const status=h.status==="approved"?"zaakceptowano":h.status==="rejected"?"odrzucono":"w toku";return `<div class="history-item"><b>${escapeHtml(who)}</b> · ${kind} · ${escapeHtml(h.category||"Wszystkie")}<small>${status} · ${new Date(h.created_at).toLocaleString("pl-PL")}</small></div>`}).join(""):"Brak rozegranych rund.";
  msg(players.length+" graczy w pokoju · "+duration+" s na turę · zwycięstwo od "+target+" pkt");
 }
@@ -210,10 +208,9 @@ async function castVote(voteYes){
  finally{voteBusy=false;$("voteYes").disabled=false;$("voteNo").disabled=false}
 }
 async function saveRoomSettings(){
- const duration=Number($("turnDuration").value), target=Number($("winningScore").value);
- if(!Number.isInteger(duration)||duration<10||duration>300)return alert("Czas tury musi wynosić od 10 do 300 sekund.");
+ const target=Number($("winningScore").value);
  if(!Number.isInteger(target)||target<1||target>100)return alert("Próg punktowy musi wynosić od 1 do 100.");
- const {error}=await db.rpc("host_set_room_settings",{p_room_id:roomId,p_turn_duration_seconds:duration,p_winning_score:target});
+ const {error}=await db.rpc("host_set_room_settings",{p_room_id:roomId,p_turn_duration_seconds:Number(room.turn_duration_seconds)||60,p_winning_score:target});
  if(error)alert(error.message);else{await broadcast();await refresh();alert("Zapisano ustawienia pokoju.")}
 }
 async function nextTurn(){
