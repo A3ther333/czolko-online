@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://fagnrnvypomzakykengs.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CFGE0BdDyHddqYwSw0HYzg_GT8csB2N";
 
 const $ = id => document.getElementById(id);
-let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], decision=null, votes=[], selectedCategory="Wszystkie", customCategories=[];
+let db, roomId, roomCode, playerId, authUserId, nick, channel, room, players=[], words=[], playerWords=[], decision=null, votes=[], selectedCategory="Wszystkie", customCategories=[];
 const inviteCode = new URLSearchParams(location.search).get("room")?.trim().toUpperCase() || "";
 const ROOM_SESSION_KEY = "czolko_online_room_session";
 function saveRoomSession(){try{localStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({roomId,roomCode,playerId}));}catch(e){console.warn("Nie udało się zapisać sesji pokoju:",e)}}
@@ -28,14 +28,15 @@ const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 function msg(t){$("status").textContent=t}
 function showGame(){$("setup").classList.add("hidden");$("game").classList.remove("hidden");$("codeView").textContent=roomCode}
 async function refresh(){
- const [{data:r,error:re},{data:p,error:pe},{data:w,error:we},{data:d,error:de}]=await Promise.all([
+ const [{data:r,error:re},{data:p,error:pe},{data:w,error:we},{data:pw,error:pwe},{data:d,error:de}]=await Promise.all([
   db.from("rooms").select("*").eq("id",roomId).single(),
   db.from("players").select("*").eq("room_id",roomId).order("joined_at"),
   db.from("words").select("*").eq("room_id",roomId).order("created_at"),
+  db.from("player_words").select("player_id,word").eq("room_id",roomId),
   db.from("round_decisions").select("*").eq("room_id",roomId).eq("status","pending").maybeSingle()
  ]);
- if(re||pe||we||de){msg("Błąd odczytu. Sprawdź migrację SQL i uprawnienia Supabase.");return}
- room=r;players=p;words=w;decision=d;
+ if(re||pe||we||pwe||de){msg("Błąd odczytu. Sprawdź migrację SQL i uprawnienia Supabase.");return}
+ room=r;players=p;words=w;playerWords=pw||[];decision=d;
  const {data:cats,error:ce}=await db.from("room_categories").select("*").eq("room_id",roomId).order("name");
  if(ce){msg("Błąd odczytu kategorii: "+ce.message);return} customCategories=cats||[];
  if(decision){const {data:v,error:ve}=await db.from("decision_votes").select("*").eq("room_id",roomId).eq("decision_id",decision.id);if(ve){msg("Nie udało się pobrać głosów.");return}votes=v||[]}else votes=[];
@@ -55,8 +56,9 @@ function render(){
  $("turnBadge").textContent=active?`Teraz: ${active.nick}`:"Gra nie rozpoczęta";
  $("score").textContent="Punkty: "+(players.find(p=>p.id===playerId)?.score||0);
  const isGuesser=room.current_player_id===playerId;
- $("roleText").textContent=isGuesser?"To Twoja kolej — znajomi widzą hasło. Nie podglądaj ich ekranu!":"Podpowiadaj! Hasło jest widoczne tylko dla Ciebie.";
- $("wordArea").textContent=isGuesser?"🤔 Zgadnij hasło!":(room.current_word||"Czekamy na rozpoczęcie gry…");
+ const activeWord=playerWords.find(w=>w.player_id===room.current_player_id)?.word;
+ $("roleText").textContent=isGuesser?"To Twoja kolej. Nie widzisz swojego hasła — zadawaj pytania!":"Hasło osoby zgadującej jest widoczne poniżej.";
+ $("wordArea").textContent=isGuesser?"🤔 Zadaj pytanie!":(activeWord||"Czekamy na rozpoczęcie gry…");
  $("turnControls").classList.toggle("hidden",!isGuesser||!!decision);
  $("votePanel").classList.toggle("hidden",!decision);
  if(decision){
@@ -69,7 +71,7 @@ function render(){
   $("voteHint").textContent=isGuesser?"To Twoja propozycja — nie możesz głosować.":(mine?"Twój głos został zapisany.":"Możesz zagłosować tylko raz. Osoba zgadująca nie głosuje.");
   $("voteButtons").classList.toggle("hidden",isGuesser||mine);
  }
- $("nextTurn").classList.toggle("hidden",room.host_auth_id!==authUserId||!!decision);
+ $("nextTurn").classList.toggle("hidden",!isGuesser||!!decision);
  const allCats=[...CATEGORIES,...customCategories.map(c=>c.name)];
  $("categoryFilter").innerHTML=["Wszystkie",...allCats].map(c=>`<option ${c===selectedCategory?"selected":""}>${escapeHtml(c)}</option>`).join("");
  $("newCategory").innerHTML=allCats.map(c=>`<option>${escapeHtml(c)}</option>`).join("");
@@ -150,6 +152,7 @@ async function enterChannel(){
   .on("postgres_changes",{event:"*",schema:"public",table:"rooms",filter:`id=eq.${roomId}`},()=>refresh())
   .on("postgres_changes",{event:"*",schema:"public",table:"players",filter:`room_id=eq.${roomId}`},()=>refresh())
   .on("postgres_changes",{event:"*",schema:"public",table:"words",filter:`room_id=eq.${roomId}`},()=>refresh())
+  .on("postgres_changes",{event:"*",schema:"public",table:"player_words",filter:`room_id=eq.${roomId}`},()=>refresh())
   .on("postgres_changes",{event:"*",schema:"public",table:"round_decisions",filter:`room_id=eq.${roomId}`},()=>refresh())
   .on("postgres_changes",{event:"*",schema:"public",table:"decision_votes",filter:`room_id=eq.${roomId}`},()=>refresh())
   .subscribe();
@@ -203,7 +206,7 @@ async function leave(){
  location.reload();
 }
 $("create").onclick=beginRoom;$("join").onclick=joinRoom;$("copyInvite").onclick=copyInviteLink;$("addWord").onclick=addWord;
-$("correct").onclick=()=>proposeDecision("correct");$("skip").onclick=()=>proposeDecision("skip");
+$("correct").onclick=()=>proposeDecision("correct");
 $("voteYes").onclick=()=>castVote(true);$("voteNo").onclick=()=>castVote(false);
 $("nextTurn").onclick=nextTurn;$("leave").onclick=leave;
 $("saveCategories").onclick=saveCategories;$("addCategory").onclick=addCategory;
